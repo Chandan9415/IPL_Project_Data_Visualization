@@ -1,0 +1,26 @@
+# Python / Jupyter / Colab
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Sensitive credentials (NEVER commit Kaggle API keys or DB passwords)
+kaggle.json
+.env
+*.ora
+wallet*/
+
+# Large raw Kaggle CSVs (download via Phase 2 Colab script)
+data/raw/*.csv
+data/raw/*.zip
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Power BI temp/backup files
+*.pbix.bak
+
+# LMS upload files (built by python/make_submission.py)
+submission/
+.pytest_cache/

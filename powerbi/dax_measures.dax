@@ -1,0 +1,232 @@
+// =============================================================================
+// IPL Cricket Player Performance Dashboard - Canonical DAX Measure Library
+// Reconciled 100% with Python (data_cleaning.py) & Oracle SQL (04_create_views.sql)
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// 1. OVERVIEW & MATCH KPIs
+// -----------------------------------------------------------------------------
+Total Matches = DISTINCTCOUNT(DIM_MATCH[match_id])
+
+Total Players = DISTINCTCOUNT(DIM_PLAYER[player_id])
+
+Total Batting Runs = SUM(FACT_BATTING_INNINGS[runs_scored])
+
+Total Bowler Wickets = SUM(FACT_BOWLING_INNINGS[wickets_taken])
+
+Total Boundaries = [Total Fours] + [Total Sixes]
+
+POTM Awards =
+COUNTROWS(
+    FILTER(DIM_MATCH, NOT(ISBLANK(DIM_MATCH[player_of_match_id])))
+)
+
+// -----------------------------------------------------------------------------
+// 2. BATTING KPIs (Page 2 & Page 1)
+// -----------------------------------------------------------------------------
+Total Innings = COUNTROWS(FACT_BATTING_INNINGS)
+
+Total Dismissals = SUM(FACT_BATTING_INNINGS[is_dismissed])
+
+Not-Out Innings = SUM(FACT_BATTING_INNINGS[is_not_out])
+
+Total Balls Faced = SUM(FACT_BATTING_INNINGS[balls_faced])
+
+Total Fours = SUM(FACT_BATTING_INNINGS[fours])
+
+Total Sixes = SUM(FACT_BATTING_INNINGS[sixes])
+
+Total Fifties = SUM(FACT_BATTING_INNINGS[is_fifty])
+
+Total Hundreds = SUM(FACT_BATTING_INNINGS[is_hundred])
+
+Highest Score = MAX(FACT_BATTING_INNINGS[runs_scored])
+
+// TC-01: Batting Average divides ONLY by Dismissals; returns BLANK() if 0 outs
+Batting Average =
+DIVIDE([Total Batting Runs], [Total Dismissals], BLANK())
+
+// Strike Rate excludes wides via pre-filtered balls_faced
+Batting Strike Rate =
+DIVIDE([Total Batting Runs] * 100.0, [Total Balls Faced], BLANK())
+
+Boundary Runs % =
+DIVIDE(([Total Fours] * 4 + [Total Sixes] * 6) * 100.0, [Total Batting Runs], BLANK())
+
+// TC-02: Tie-aware Dense & Competition Batting Ranks
+Batting Rank (Dense) =
+IF(
+    HASONEVALUE(DIM_PLAYER[player_name]),
+    RANKX(ALLSELECTED(DIM_PLAYER[player_name]), [Total Batting Runs], , DESC, DENSE),
+    BLANK()
+)
+
+Batting Rank (Competition) =
+IF(
+    HASONEVALUE(DIM_PLAYER[player_name]),
+    RANKX(ALLSELECTED(DIM_PLAYER[player_name]), [Total Batting Runs], , DESC, SKIP),
+    BLANK()
+)
+
+// -----------------------------------------------------------------------------
+// 3. BOWLING KPIs (Page 3)
+// -----------------------------------------------------------------------------
+Innings Bowled = COUNTROWS(FACT_BOWLING_INNINGS)
+
+Legal Balls Bowled = SUM(FACT_BOWLING_INNINGS[legal_balls_bowled])
+
+Runs Conceded = SUM(FACT_BOWLING_INNINGS[runs_conceded])
+
+Dot Balls Bowled = SUM(FACT_BOWLING_INNINGS[dot_balls_bowled])
+
+Overs Bowled (Display) =
+VAR _balls = [Legal Balls Bowled]
+RETURN
+    QUOTIENT(_balls, 6) + DIVIDE(MOD(_balls, 6), 10)
+
+Bowling Average =
+DIVIDE([Runs Conceded], [Total Bowler Wickets], BLANK())
+
+Economy Rate =
+DIVIDE([Runs Conceded] * 6.0, [Legal Balls Bowled], BLANK())
+
+Bowling Strike Rate =
+DIVIDE([Legal Balls Bowled], [Total Bowler Wickets], BLANK())
+
+Dot Ball % =
+DIVIDE([Dot Balls Bowled] * 100.0, [Legal Balls Bowled], BLANK())
+
+Bowling Rank (Dense) =
+IF(
+    HASONEVALUE(DIM_PLAYER[player_name]),
+    RANKX(ALLSELECTED(DIM_PLAYER[player_name]), [Total Bowler Wickets], , DESC, DENSE),
+    BLANK()
+)
+
+// -----------------------------------------------------------------------------
+// 4. PLAYER COMPARISON MEASURES (Page 4: Disconnected Player_A & Player_B)
+// Setup: Create two calculated tables in Power BI:
+//   Player_A = DISTINCT(DIM_PLAYER[player_name])
+//   Player_B = DISTINCT(DIM_PLAYER[player_name])
+// -----------------------------------------------------------------------------
+Player A Selected = SELECTEDVALUE(Player_A[player_name], "V Kohli")
+Player B Selected = SELECTEDVALUE(Player_B[player_name], "RG Sharma")
+
+Player A Runs =
+CALCULATE(
+    [Total Batting Runs],
+    REMOVEFILTERS(DIM_PLAYER),
+    DIM_PLAYER[player_name] = [Player A Selected]
+)
+
+Player B Runs =
+CALCULATE(
+    [Total Batting Runs],
+    REMOVEFILTERS(DIM_PLAYER),
+    DIM_PLAYER[player_name] = [Player B Selected]
+)
+
+Player A Batting Avg =
+CALCULATE(
+    [Batting Average],
+    REMOVEFILTERS(DIM_PLAYER),
+    DIM_PLAYER[player_name] = [Player A Selected]
+)
+
+Player B Batting Avg =
+CALCULATE(
+    [Batting Average],
+    REMOVEFILTERS(DIM_PLAYER),
+    DIM_PLAYER[player_name] = [Player B Selected]
+)
+
+Player A Strike Rate =
+CALCULATE(
+    [Batting Strike Rate],
+    REMOVEFILTERS(DIM_PLAYER),
+    DIM_PLAYER[player_name] = [Player A Selected]
+)
+
+Player B Strike Rate =
+CALCULATE(
+    [Batting Strike Rate],
+    REMOVEFILTERS(DIM_PLAYER),
+    DIM_PLAYER[player_name] = [Player B Selected]
+)
+
+Player A Fours =
+CALCULATE(
+    [Total Fours],
+    REMOVEFILTERS(DIM_PLAYER),
+    DIM_PLAYER[player_name] = [Player A Selected]
+)
+
+Player B Fours =
+CALCULATE(
+    [Total Fours],
+    REMOVEFILTERS(DIM_PLAYER),
+    DIM_PLAYER[player_name] = [Player B Selected]
+)
+
+Player A Sixes =
+CALCULATE(
+    [Total Sixes],
+    REMOVEFILTERS(DIM_PLAYER),
+    DIM_PLAYER[player_name] = [Player A Selected]
+)
+
+Player B Sixes =
+CALCULATE(
+    [Total Sixes],
+    REMOVEFILTERS(DIM_PLAYER),
+    DIM_PLAYER[player_name] = [Player B Selected]
+)
+
+Player A Wickets =
+CALCULATE(
+    [Total Bowler Wickets],
+    REMOVEFILTERS(DIM_PLAYER),
+    DIM_PLAYER[player_name] = [Player A Selected]
+)
+
+Player B Wickets =
+CALCULATE(
+    [Total Bowler Wickets],
+    REMOVEFILTERS(DIM_PLAYER),
+    DIM_PLAYER[player_name] = [Player B Selected]
+)
+
+Player A Economy =
+CALCULATE(
+    [Economy Rate],
+    REMOVEFILTERS(DIM_PLAYER),
+    DIM_PLAYER[player_name] = [Player A Selected]
+)
+
+Player B Economy =
+CALCULATE(
+    [Economy Rate],
+    REMOVEFILTERS(DIM_PLAYER),
+    DIM_PLAYER[player_name] = [Player B Selected]
+)
+
+// -----------------------------------------------------------------------------
+// 5. TEAM & SEASON ANALYSIS MEASURES (Page 5)
+// -----------------------------------------------------------------------------
+Team Wins =
+CALCULATE(
+    COUNTROWS(DIM_MATCH),
+    USERELATIONSHIP(DIM_TEAM[team_id], DIM_MATCH[winner_id])
+)
+
+Team Matches Played =
+VAR _tid = SELECTEDVALUE(DIM_TEAM[team_id])
+RETURN
+IF(
+    ISBLANK(_tid),
+    [Total Matches],
+    CALCULATE(
+        COUNTROWS(DIM_MATCH),
+        FILTER(DIM_MATCH, DIM_MATCH[team1_id] = _tid || DIM_MATCH[team2_id] = _tid)
+    )
+)

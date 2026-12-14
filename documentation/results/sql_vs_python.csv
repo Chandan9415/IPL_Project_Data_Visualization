@@ -1,0 +1,6 @@
+check,rows,columns_compared,real_mismatches,duckdb_float_rounding_only,match
+VW_CAREER_BATTING_KPI vs summary_career_batting.csv,677,13,0,3,yes
+VW_SEASON_BATTING_KPI vs summary_season_batting.csv,2645,12,0,0,yes
+VW_CAREER_BOWLING_KPI vs summary_career_bowling.csv,530,7,0,0,yes
+VW_SEASON_BOWLING_KPI vs summary_season_bowling.csv,1948,6,0,0,yes
+Career runs RANK / DENSE_RANK (SQL vs pandas),677,2,0,0,yes
